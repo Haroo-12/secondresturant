@@ -47,13 +47,10 @@ export async function getOrdersForCurrentBusinessDay(lastClosing) {
 
   if (last) {
     query = query.gt("created_at", last.closed_at);
-  } else {
-    // Kabhi closing nahi hui to bhi sirf aaj ke orders,
-    // poori history nahi.
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    query = query.gte("created_at", start.toISOString());
   }
+  // Agar abhi tak koi Daily Closing nahi hui to pehla business day
+  // abhi chal raha hai: saare orders isi din ke hain. Sirf aaj ke
+  // orders lene se pehle dinon ke orders pehli closing se reh jate.
 
   const { data, error } = await query;
   if (error) throw error;
@@ -191,7 +188,13 @@ export function calculateClosingSummary(orders, expenses = 0) {
   const sumBy = (list) => list.reduce((sum, o) => sum + Number(o.total || 0), 0);
 
   const totalSales = sumBy(validOrders);
-  const cashSales = sumBy(validOrders.filter((o) => o.payment_method === "cash"));
+  // Database mein payment_method sirf "cod" ya "online" hota hai
+  // (POS, table aur website teeno yahi bhejte hain). COD = cash.
+  // Pehle yahan sirf "cash" check hota tha, is liye cashSales hamesha
+  // 0 aata tha aur Expected Cash = 0 - expenses (negative) ho jata tha.
+  const cashSales = sumBy(
+    validOrders.filter((o) => o.payment_method === "cod" || o.payment_method === "cash")
+  );
   const cardSales = sumBy(validOrders.filter((o) => o.payment_method === "card"));
   const onlineSales = sumBy(validOrders.filter((o) => o.payment_method === "online"));
 

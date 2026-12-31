@@ -1,0 +1,79 @@
+
+@import "tailwindcss";
+
+:root {
+  --color-primary-600: #dc2626;
+  --color-primary-700: #b91c1c;
+  --color-white: #ffffff;
+  --color-box: #f2f3ecda;
+
+  --gradient-primary: linear-gradient(
+    to right,
+    var(--color-primary-600),
+    var(--color-primary-700)
+  );
+
+  --text-gradient-primary: linear-gradient(
+    to right,
+    var(--color-primary-600),
+    var(--color-primary-700)
+  );
+}
+
+@keyframes cartFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.animate-cart-float {
+  animation: cartFloat 3.5s ease-in-out infinite;
+  will-change: transform;
+}
+@page {
+  size: 80mm auto;
+  margin: 0;
+}
+
+@media print {
+  html, body {
+    width: 80mm !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+
+  /* Ticket ke ilawa body ke baqi sab children hide (poora app) */
+  body > *:not(.print-ticket) {
+    display: none !important;
+  }
+
+  .print-ticket {
+    display: block !important;
+    position: static !important;
+    width: 72mm !important;
+    margin: 0 auto !important;
+    padding: 2mm 0 !important;
+  }
+
+  .ticket-card {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    width: 100% !important;
+    font-size: 12px !important;
+    break-inside: avoid;
+  }
+}
+/* Manager ke liye mobile par asaan: bare tap target, input par zoom nahi */
+button, a, select { touch-action: manipulation; }
+@media (max-width: 640px) {
+  input, select, textarea { font-size: 16px; }
+}

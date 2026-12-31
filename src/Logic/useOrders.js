@@ -41,11 +41,10 @@ const useOrders = () => {
         .order("created_at", { ascending: false });
       if (lastClosing) {
         dayQuery = dayQuery.gt("created_at", lastClosing.closed_at);
-      } else {
-        const start = new Date();
-        start.setHours(0, 0, 0, 0);
-        dayQuery = dayQuery.gte("created_at", start.toISOString());
       }
+      // Agar abhi tak koi Daily Closing nahi hui to saare orders
+      // dikhao — purane orders gayab nahi hone chahiye. Pehli
+      // closing ke baad se sirf business day + pending purane.
       const { data: dayOrders, error: loadError } = await dayQuery;
       if (loadError) throw loadError;
       let olderPending = [];

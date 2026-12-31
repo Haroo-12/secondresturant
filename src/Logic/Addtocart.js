@@ -39,8 +39,13 @@ const toCartItem = (row) => {
 // Cart database se laata hai
 export const fetchCart = async () => {
   await ensureSession();
+  // Sirf APNI cart — doosre customer ki cart nazar nahi aani chahiye
+  const { data: userData } = await supabase.auth.getUser();
+  const userId = userData?.user?.id;
+  if (!userId) return [];
   const { data, error } = await supabase
     .from("cart_items")
+    .eq("user_id", userId)
     .select(
       "id, qty, note, option_key, menu_items(id, name, image_url, hot_price, iced_price, categories(slug))"
     )

@@ -37,13 +37,23 @@ export async function getLastClosing() {
 export async function getOrdersForCurrentBusinessDay(lastClosing) {
   const last = lastClosing === undefined ? await getLastClosing() : lastClosing;
 
+  // Sirf is business day ke orders (aakhri closing ke baad ke),
+  // items ke baghair — summary ke liye sirf ye columns chahiye.
+  // Poora database scan nahi hota, chahe lakhon orders hon.
   let query = supabase
     .from("orders")
-    .select("*, order_items(*)")
-    .order("created_at", { ascending: false })
-    .limit(500);
+    .select("id,total,status,payment_method,created_at")
+    .order("created_at", { ascending: false });
 
-  if (last) query = query.gt("created_at", last.closed_at);
+  if (last) {
+    query = query.gt("created_at", last.closed_at);
+  } else {
+    // Kabhi closing nahi hui to bhi sirf aaj ke orders,
+    // poori history nahi.
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    query = query.gte("created_at", start.toISOString());
+  }
 
   const { data, error } = await query;
   if (error) throw error;
@@ -99,7 +109,7 @@ export async function getOrdersForBusinessDate(businessDate) {
 
   const { data, error } = await supabase
     .from("orders")
-    .select("*, order_items(*)")
+    .select("id,total,status,payment_method,created_at")
     .gte("created_at", start.toISOString())
     .lt("created_at", end.toISOString())
     .order("created_at", { ascending: false });
@@ -236,12 +246,18 @@ export async function createDailyClosing(summary, expenses, actualCash, note, cl
   return data;
 }
 
-/** Saari closings, nayi pehle */
-export async function getDailyClosingsHistory() {
-  const { data, error } = await supabase
+/**
+ * Closings, nayi pehle.
+ * fromDate (YYYY-MM-DD) do to sirf us date se aage ki closings aati hain —
+ * owner panel range ke hisab se mangwata hai, saari history nahi.
+ */
+export async function getDailyClosingsHistory(fromDate) {
+  let query = supabase
     .from("daily_closings")
     .select("*")
     .order("closed_at", { ascending: false });
+  if (fromDate) query = query.gte("business_date", fromDate);
+  const { data, error } = await query;
   if (error) throw error;
   return data || [];
 }

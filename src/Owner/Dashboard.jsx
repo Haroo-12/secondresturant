@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Banknote, ClipboardList, Clock3, TrendingUp, XCircle } from "lucide-react";
 import PageHeader from "../AdminPagesComponents/PageHeader";
 import StatsCard from "../AdminPagesComponents/StatsCard";
@@ -6,8 +7,13 @@ import { formatPKR } from "../Arrays/Mockdata";
 import useOwnerData from "../Logic/useOwnerData.js";
 import useOrders, { toUiOrder } from "../Logic/useOrders.js";
 
+const RANGE_LABELS = { daily: "Today", weekly: "Last 7 days", monthly: "Last 30 days" };
+
 export default function Dashboard({ onViewOrder }) {
-  const { stats, salesByDay, loading } = useOwnerData();
+  // Daily / Weekly / Monthly — sirf chuna hua range load hota hai,
+  // saara data ek saath nahi aata.
+  const [range, setRange] = useState("daily");
+  const { stats, salesByDay, loading } = useOwnerData(range);
   const { orders: rows } = useOrders();
   const orders = rows.map(toUiOrder);
   const recent = orders.slice(0, 6);
@@ -19,24 +25,43 @@ export default function Dashboard({ onViewOrder }) {
 
   return (
     <section>
-      <PageHeader title="Owner Dashboard" subtitle="Sales, profit and live order snapshot for Clifton Flagship." />
+      <PageHeader
+        title="Owner Dashboard"
+        subtitle="Sales, profit and live order snapshot."
+        actions={
+          <div className="flex rounded-xl border border-slate-200 bg-white p-1">
+            {["daily", "weekly", "monthly"].map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setRange(id)}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium capitalize ${
+                  range === id ? "bg-[#dc2626] text-white" : "text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {id}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatsCard title="Total Sales" value={formatPKR(stats.totalSales)} hint="Last 30 days" icon={Banknote} />
+        <StatsCard title="Total Sales" value={formatPKR(stats.totalSales)} hint={RANGE_LABELS[range]} icon={Banknote} />
         <StatsCard title="Estimated Profit" value={formatPKR(stats.profit || 0)} hint="Sales minus expenses" icon={TrendingUp} tone="emerald" />
-        <StatsCard title="Total Orders" value={stats.totalOrders} hint="Last 30 days" icon={ClipboardList} tone="slate" />
-        <StatsCard title="Cancelled Orders" value={stats.cancelledOrders} hint="Last 30 days" icon={XCircle} tone="red" />
+        <StatsCard title="Total Orders" value={stats.totalOrders} hint={RANGE_LABELS[range]} icon={ClipboardList} tone="slate" />
+        <StatsCard title="Cancelled Orders" value={stats.cancelledOrders} hint={RANGE_LABELS[range]} icon={XCircle} tone="red" />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-900">Sales overview</h2>
-            <p className="text-xs text-slate-500">Last 7 days</p>
+            <p className="text-xs text-slate-500">{RANGE_LABELS[range]}</p>
           </div>
           <div className="flex h-56 items-end gap-2 sm:gap-3">
             {salesByDay.map((day) => (
-              <div key={day.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+              <div key={`${day.label}-${day.revenue}-${day.orders}`} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
                 <div
                   className="w-full max-w-12 rounded-t-lg bg-[#dc2626]"
                   style={{ height: `${Math.max((day.revenue / maxRevenue) * 100, 8)}%` }}
@@ -49,7 +74,7 @@ export default function Dashboard({ onViewOrder }) {
         </article>
 
         <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-semibold text-slate-900">Today at a glance</h2>
+          <h2 className="text-base font-semibold text-slate-900">{RANGE_LABELS[range]} at a glance</h2>
           <ul className="mt-4 space-y-3 text-sm">
             <li className="flex items-center justify-between rounded-xl bg-[var(--color-box)] px-3 py-2.5">
               <span className="text-slate-600">Completed</span>
@@ -60,12 +85,12 @@ export default function Dashboard({ onViewOrder }) {
               <span className="font-semibold text-slate-900">{stats.pendingOrders}</span>
             </li>
             <li className="flex items-center justify-between rounded-xl bg-[var(--color-box)] px-3 py-2.5">
-              <span className="text-slate-600">Weekly Sales</span>
-              <span className="font-semibold text-slate-900">{formatPKR(stats.weeklySales)}</span>
+              <span className="text-slate-600">Cancelled</span>
+              <span className="font-semibold text-slate-900">{stats.cancelledOrders}</span>
             </li>
             <li className="flex items-center justify-between rounded-xl bg-[var(--color-box)] px-3 py-2.5">
-              <span className="text-slate-600">Monthly Sales</span>
-              <span className="font-semibold text-slate-900">{formatPKR(stats.monthlySales)}</span>
+              <span className="text-slate-600">Total Sales</span>
+              <span className="font-semibold text-slate-900">{formatPKR(stats.totalSales)}</span>
             </li>
           </ul>
         </article>

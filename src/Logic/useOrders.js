@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabas.js";
 import { POS_EVENT } from "./posSync.js";
+import { getLastClosing } from "./dailyClosing.js";
 
 export const ORDER_STATUSES = [
   "pending",
@@ -29,13 +30,36 @@ const useOrders = () => {
     }
 
     try {
-      const { data, error: loadError } = await supabase
+      // Aaj ke business day ke SAARE orders — koi fixed limit nahi,
+      // 300 hon ya 400, sab ayenge. Business day = aakhri Daily
+      // Closing ke baad ka waqt. Purane dinon ke sirf woh orders
+      // ayenge jo abhi Pending/Confirmed hain (kaam baqi hai).
+      const lastClosing = await getLastClosing().catch(() => null);
+      let dayQuery = supabase
         .from("orders")
         .select("*, order_items(*)")
-        .order("created_at", { ascending: false })
-        .limit(200);
-
+        .order("created_at", { ascending: false });
+      if (lastClosing) {
+        dayQuery = dayQuery.gt("created_at", lastClosing.closed_at);
+      } else {
+        const start = new Date();
+        start.setHours(0, 0, 0, 0);
+        dayQuery = dayQuery.gte("created_at", start.toISOString());
+      }
+      const { data: dayOrders, error: loadError } = await dayQuery;
       if (loadError) throw loadError;
+      let olderPending = [];
+      if (lastClosing) {
+        const { data: pendingData } = await supabase
+          .from("orders")
+          .select("*, order_items(*)")
+          .in("status", ["pending", "confirmed", "preparing", "out_for_delivery"])
+          .lte("created_at", lastClosing.closed_at)
+          .order("created_at", { ascending: false });
+        olderPending = pendingData || [];
+      }
+      const seen = new Set((dayOrders || []).map((o) => o.id));
+      const data = [...(dayOrders || []), ...olderPending.filter((o) => !seen.has(o.id))];
 
       setOrders(data || []);
       setError("");

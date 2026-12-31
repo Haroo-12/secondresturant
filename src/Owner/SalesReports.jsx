@@ -22,11 +22,24 @@ export default function SalesReports() {
       setLoading(true);
       setError("");
 
+      // Sirf chune hue range ka data load hota hai, items ke baghair.
+      // daily = pichle 7 din, weekly = pichle 4 haftay, monthly = pichle 6 mahine.
+      const windowStart = new Date();
+      windowStart.setHours(0, 0, 0, 0);
+      if (range === "daily") {
+        windowStart.setDate(windowStart.getDate() - 6);
+      } else if (range === "weekly") {
+        windowStart.setDate(windowStart.getDate() - 27);
+      } else {
+        windowStart.setMonth(windowStart.getMonth() - 5);
+        windowStart.setDate(1);
+      }
+
       const { data: orders, error: ordersError } = await supabase
         .from("orders")
-        .select("*, order_items(*)")
-        .order("created_at", { ascending: false })
-        .limit(1000);
+        .select("id,total,status,created_at")
+        .gte("created_at", windowStart.toISOString())
+        .order("created_at", { ascending: false });
 
       if (ordersError) throw ordersError;
 
@@ -34,7 +47,9 @@ export default function SalesReports() {
 
       // Har order ko uski business date (session ki opening date) dena,
       // taake raat 12 ke baad ki sales opening wale din mein count hon.
-      const closings = await getDailyClosingsHistory();
+      const closings = await getDailyClosingsHistory(
+        toLocalDateString(windowStart)
+      );
       const businessDates = mapOrdersToBusinessDates(orders || [], closings);
 
 

@@ -121,9 +121,8 @@ export default function ManagerPanel() {
         ...prev,
       ];
     });
-    // Checkout ke baad seedha usi order ki parchi (Print KOT / Print Receipt)
-    setKitchenSelectedOrderId(ticket.kitchenOrderId || ticket.id || "");
-    setPage("kitchen");
+    // Checkout ke baad Order Management — order wahan nazar aye
+    setPage("orders");
   };
 
   return (
@@ -166,9 +165,8 @@ export default function ManagerPanel() {
               tableContext={activeTableContext}
               onOpenTableManagement={() => setPage("tables")}
               onSessionClosed={handleSessionClosed}
-              onKotSent={(orderId) => {
-                setKitchenSelectedOrderId(orderId ? `#${orderId}` : "");
-                setPage("kitchen");
+              onKotSent={() => {
+                setPage("orders");
               }}
             />
           ) : null}

@@ -46,6 +46,7 @@ export default function OrdersManagement({ onConfirmed }) {
   const [lastClosedAt, setLastClosedAt] = useState(null);
   const [closingLoaded, setClosingLoaded] = useState(false);
   const [page, setPage] = useState(1);
+  const [updatingId, setUpdatingId] = useState(null);
 
   // Load the last closing timestamp once so live realtime rows from useOrders()
   // stay scoped to the current business day without dropping newly arrived orders.
@@ -164,7 +165,8 @@ export default function OrdersManagement({ onConfirmed }) {
     if (!order) return;
 
     setActionError("");
-
+    setUpdatingId(id);
+    try {
     const autoPaid =
       AUTO_PAID_STATUS &&
       nextStatus === AUTO_PAID_STATUS &&
@@ -223,6 +225,9 @@ export default function OrdersManagement({ onConfirmed }) {
         console.error("Local POS status update failed:", err);
         setActionError("Could not save the local POS status.");
       }
+    }
+    } finally {
+      setUpdatingId(null);
     }
   };
 
@@ -372,6 +377,7 @@ export default function OrdersManagement({ onConfirmed }) {
         statusOptions={ORDER_STATUS_OPTIONS}
         emptyMessage="No orders match this search."
         highlightPending
+        updatingId={updatingId}
       />
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">

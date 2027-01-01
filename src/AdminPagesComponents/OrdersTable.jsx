@@ -11,6 +11,7 @@ export default function OrdersTable({
   emptyMessage = "No orders match the current filters.",
   statusOptions = [],
   highlightPending = false,
+  updatingId = null,
 }) {
   if (!orders.length) {
     return (
@@ -85,6 +86,7 @@ export default function OrdersTable({
                   {onStatusChange ? (
                     <select
                       value={order.status}
+                      disabled={updatingId === order.id}
                       onChange={(event) => onStatusChange(order.id, event.target.value)}
                       className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700"
                     >
@@ -97,6 +99,9 @@ export default function OrdersTable({
                   ) : (
                     <StatusBadge status={order.status} />
                   )}
+                  {updatingId === order.id ? (
+                    <span className="ml-2 text-xs font-medium text-slate-500">Confirming...</span>
+                  ) : null}
                 </td>
                 <td className="px-4 py-3 text-right">
                   <button

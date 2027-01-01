@@ -445,7 +445,7 @@ export default function POS({
       type: orderType,
       table: "—",
       paymentMethod,
-      paymentStatus: "paid",
+      paymentStatus: "unpaid",
       items: nextItems,
       subtotal: totals.subtotal,
       discount: totals.discount,

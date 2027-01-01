@@ -241,6 +241,8 @@ export default function KitchenPrinting({ initialSelectedOrderId = "" }) {
         const matchesSource =
           source === "all" || order.source === source;
         const isHidden = hiddenOrderKeys.includes(getKitchenOrderKey(order));
+        // Confirm se aaya order hamesha dikhe, hidden list mein ho tab bhi
+        if (initialSelectedOrderId && order.id === initialSelectedOrderId) return notCancelled;
 
         return notCancelled && matchesStatus && matchesSource && !isHidden;
       }),

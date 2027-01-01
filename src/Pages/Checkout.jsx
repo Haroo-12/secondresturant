@@ -64,8 +64,11 @@ const Checkout = () => {
       p_payment: payment,
     });
 
-    setPlacing(false);
-    if (error) return setOrderError(error.message);
+    if (error) {
+      setPlacing(false);
+      return setOrderError(error.message);
+    }
+    // Order ho gaya — button band hi rahega, dobara click nahi hoga
 
     // Popup dikhao. Cart ab nahi khali karte, home par jate waqt karenge
     setPlaced({ id: data, total: grandTotal });

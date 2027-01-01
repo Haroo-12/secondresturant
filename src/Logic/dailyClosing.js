@@ -153,11 +153,102 @@ export function mapOrdersToBusinessDates(orders, closings) {
 
   if (openOrders.length > 0) {
     const first = Math.min(...openOrders.map((o) => new Date(o.created_at).getTime()));
-    const openDate = toLocalDateString(new Date(first));
+    let openDate = toLocalDateString(new Date(first));
+    // Closing ke baad ke orders AGLE business day ke hain. Agar closing
+    // aaj hi hui ho aur naya order bhi aaj aye, to uski business date
+    // closing wali date se takra jati thi aur woh band din ki sales
+    // mein jud jata tha. Is liye open din closing ki date ke baad
+    // wala din hoga, band din ka hisaab nahi badlega.
+    const lastClosingDate = sorted.length ? sorted[sorted.length - 1].business_date : null;
+    if (lastClosingDate && openDate <= lastClosingDate) {
+      const next = new Date(`${lastClosingDate}T00:00:00`);
+      next.setDate(next.getDate() + 1);
+      openDate = toLocalDateString(next);
+    }
     openOrders.forEach((o) => result.set(o.id, openDate));
   }
 
   return result;
+}
+
+/**
+ * Owner panel ke liye business-date ke hisab se summary.
+ *  - Band (closed) din: closing mein save hua hisaab hi final hai
+ *    (total_sales / total_profit), baad ke orders us din ko nahi badalte.
+ *  - Khula din: orders ka sum, profit = sales (expenses closing par ayenge).
+ * Returns Map("YYYY-MM-DD" -> {revenue, profit, orders, totalOrders,
+ *   completedOrders, pendingOrders, cancelledOrders})
+ * orders = cancelled ke baghair count.
+ */
+export function summarizeByBusinessDate(orders, closings) {
+  const businessDates = mapOrdersToBusinessDates(orders, closings);
+  const byDate = new Map();
+  const bucket = (date) => {
+    if (!byDate.has(date)) {
+      byDate.set(date, {
+        revenue: 0, profit: 0, orders: 0, totalOrders: 0,
+        completedOrders: 0, pendingOrders: 0, cancelledOrders: 0,
+      });
+    }
+    return byDate.get(date);
+  };
+
+  for (const order of orders || []) {
+    const b = bucket(businessDates.get(order.id));
+    b.totalOrders += 1;
+    if (order.status === "cancelled") { b.cancelledOrders += 1; continue; }
+    b.orders += 1;
+    b.revenue += Number(order.total || 0);
+    if (["delivered", "completed"].includes(order.status)) b.completedOrders += 1;
+    if (["pending", "confirmed", "preparing", "out_for_delivery"].includes(order.status)) b.pendingOrders += 1;
+  }
+  for (const b of byDate.values()) b.profit = b.revenue;
+
+  // Band dinon par closing ka saved hisaab lagao (orders baad mein
+  // badle/cancel hon to bhi band din waisa hi rahe jaisa closing par tha).
+  const closingByDate = new Map();
+  for (const c of closings || []) {
+    if (!c.business_date) continue;
+    const list = closingByDate.get(c.business_date) || [];
+    list.push(c);
+    closingByDate.set(c.business_date, list);
+  }
+  for (const [date, list] of closingByDate) {
+    if (list.some((c) => c.total_sales == null)) continue;
+    const b = bucket(date);
+    const sum = (key) => list.reduce((acc, c) => acc + Number(c[key] || 0), 0);
+    b.revenue = sum("total_sales");
+    b.profit = list.some((c) => c.total_profit == null)
+      ? b.revenue - sum("expenses")
+      : sum("total_profit");
+    if (list.every((c) => c.total_orders != null)) {
+      b.totalOrders = sum("total_orders");
+      b.cancelledOrders = sum("cancelled_orders");
+      b.orders = b.totalOrders - b.cancelledOrders;
+      b.completedOrders = sum("completed_orders");
+      b.pendingOrders = sum("pending_orders");
+    }
+  }
+  return byDate;
+}
+
+/**
+ * Owner range ke liye closings: window ke andar band hone wali saari
+ * closings (chahe unki business_date window se pehle ki ho), plus
+ * sab se aakhri closing — taake closing ke baad ke orders band din
+ * mein na gine jayen.
+ */
+export async function getClosingsForOwnerRange(windowStartISO) {
+  const { data, error } = await supabase
+    .from("daily_closings")
+    .select("*")
+    .gte("closed_at", windowStartISO)
+    .order("closed_at", { ascending: false });
+  if (error) throw error;
+  const closings = data || [];
+  const last = await getLastClosing();
+  if (last && !closings.some((c) => c.id === last.id)) closings.push(last);
+  return closings;
 }
 
 export const PROFIT_STATUSES = ["confirmed", "delivered", "completed"];

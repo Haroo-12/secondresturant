@@ -5,10 +5,9 @@ import StatsCard from "../AdminPagesComponents/StatsCard";
 import { formatPKR } from "../Arrays/Mockdata";
 import { supabase } from "../supabas.js";
 import {
-  getDailyClosingsHistory,
-  mapOrdersToBusinessDates,
+  getClosingsForOwnerRange,
+  summarizeByBusinessDate,
   toLocalDateString,
-  sumExpenses,
 } from "../Logic/dailyClosing.js";
 
 export default function SalesReports() {
@@ -43,14 +42,24 @@ export default function SalesReports() {
 
       if (ordersError) throw ordersError;
 
-      const validOrders = (orders || []).filter(o => o.status !== "cancelled");
-
-      // Har order ko uski business date (session ki opening date) dena,
-      // taake raat 12 ke baad ki sales opening wale din mein count hon.
-      const closings = await getDailyClosingsHistory(
-        toLocalDateString(windowStart)
-      );
-      const businessDates = mapOrdersToBusinessDates(orders || [], closings);
+      // Business din ke hisab se summary: band din par closing wala
+      // saved hisaab, closing ke baad ke orders agle business din mein.
+      const closings = await getClosingsForOwnerRange(windowStart.toISOString());
+      const byDate = summarizeByBusinessDate(orders || [], closings);
+      const todayStr = toLocalDateString();
+      // Date range ke business dinon ka total (aaj se aage wala khula
+      // din abhi is period mein nahi aata).
+      const sumRange = (startStr, endStr) => {
+        const acc = { revenue: 0, profit: 0, orders: 0 };
+        for (const [date, b] of byDate) {
+          if (date >= startStr && date <= endStr && date <= todayStr) {
+            acc.revenue += b.revenue;
+            acc.profit += b.profit;
+            acc.orders += b.orders;
+          }
+        }
+        return acc;
+      };
 
 
       if (range === "daily") {
@@ -61,17 +70,12 @@ export default function SalesReports() {
           const date = new Date();
           date.setDate(date.getDate() - i);
           const dateStr = toLocalDateString(date);
-          const dayOrders = validOrders.filter(o => businessDates.get(o.id) === dateStr);
-          const daySales = dayOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-          const dayProfit = daySales - sumExpenses(closings, dateStr, dateStr);
-
-
-
+          const day = sumRange(dateStr, dateStr);
           last7Days.push({
             label: dayNames[date.getDay()],
-            revenue: daySales,
-            profit: dayProfit,
-            orders: dayOrders.length,
+            revenue: day.revenue,
+            profit: day.profit,
+            orders: day.orders,
           });
         }
         setSeries(last7Days);
@@ -86,21 +90,12 @@ export default function SalesReports() {
           const startStr = toLocalDateString(weekStart);
           const endStr = toLocalDateString(weekEnd);
 
-          const weekOrders = validOrders.filter(o => {
-            const bd = businessDates.get(o.id);
-            return bd >= startStr && bd <= endStr;
-          });
-
-          const weekSales = weekOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-          const weekProfit = weekSales - sumExpenses(closings, startStr, endStr);
-
-
-
+          const week = sumRange(startStr, endStr);
           weeks.push({
             label: `W${4 - i}`,
-            revenue: weekSales,
-            profit: weekProfit,
-            orders: weekOrders.length,
+            revenue: week.revenue,
+            profit: week.profit,
+            orders: week.orders,
           });
         }
         setSeries(weeks);
@@ -116,21 +111,12 @@ export default function SalesReports() {
           const startStr = toLocalDateString(monthStart);
           const endStr = toLocalDateString(monthEnd);
 
-          const monthOrders = validOrders.filter(o => {
-            const bd = businessDates.get(o.id);
-            return bd >= startStr && bd <= endStr;
-          });
-
-          const monthSales = monthOrders.reduce((sum, o) => sum + Number(o.total || 0), 0);
-          const monthProfit = monthSales - sumExpenses(closings, startStr, endStr);
-
-
-
+          const month = sumRange(startStr, endStr);
           months.push({
             label: monthNames[date.getMonth()],
-            revenue: monthSales,
-            profit: monthProfit,
-            orders: monthOrders.length,
+            revenue: month.revenue,
+            profit: month.profit,
+            orders: month.orders,
           });
         }
         setSeries(months);

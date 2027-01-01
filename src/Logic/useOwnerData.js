@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../supabas.js";
 import {
-  getDailyClosingsHistory,
-  sumExpenses,
-  mapOrdersToBusinessDates,
+  getClosingsForOwnerRange,
+  summarizeByBusinessDate,
   toLocalDateString,
 } from "./dailyClosing.js";
 
@@ -59,49 +58,33 @@ const useOwnerData = (range = "daily") => {
           .order("created_at", { ascending: false });
         if (ordersError) throw ordersError;
 
-        // Closings bhi sirf isi range ki (expenses ke liye).
-        const closings = await getDailyClosingsHistory(startDateStr);
+        // Closings window ke hisab se: band din ka hisaab closing
+        // wala hi rahega, closing ke baad ke orders agle din ke hain.
+        const closings = await getClosingsForOwnerRange(start.toISOString());
+        const byDate = summarizeByBusinessDate(orders || [], closings);
+        const todayStr = toLocalDateString();
 
-        const allOrders = orders || [];
-        const validOrders = allOrders.filter((o) => o.status !== "cancelled");
-        const totalSales = validOrders.reduce(
-          (sum, o) => sum + Number(o.total || 0),
-          0
-        );
-        const completedOrders = validOrders.filter((o) =>
-          ["delivered", "completed"].includes(o.status)
-        ).length;
-        const pendingOrders = validOrders.filter((o) =>
-          ["pending", "confirmed", "preparing", "out_for_delivery"].includes(
-            o.status
-          )
-        ).length;
-        const cancelledOrders = allOrders.filter(
-          (o) => o.status === "cancelled"
-        ).length;
+        // Sirf range ke business din ginno (aaj se aage wala khula din,
+        // jo closing ke baad shuru hua, is range mein nahi aata).
+        const inRange = [...byDate.entries()]
+          .filter(([date]) => date >= startDateStr && date <= todayStr)
+          .map(([, b]) => b);
+        const sumField = (key) => inRange.reduce((acc, b) => acc + b[key], 0);
+        const totalSales = sumField("revenue");
+        const totalProfit = sumField("profit");
+        const completedOrders = sumField("completedOrders");
+        const pendingOrders = sumField("pendingOrders");
+        const cancelledOrders = sumField("cancelledOrders");
+        const totalOrders = sumField("totalOrders");
 
-        // Profit = sales - expenses (expenses Daily Closing se aate hain)
-        const totalProfit = totalSales - sumExpenses(closings);
-
-        // Chart: range ke har din ki sales (business date ke hisab se,
-        // taake raat 12 ke baad ki sales opening wale din mein count hon)
-        const orderBusinessDates = mapOrdersToBusinessDates(
-          allOrders,
-          closings
-        );
+        // Chart: range ke har business din ki sales
         const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
         const byDay = [];
         for (let i = days - 1; i >= 0; i--) {
           const date = new Date();
           date.setDate(date.getDate() - i);
           const dateStr = toLocalDateString(date);
-          const dayOrders = validOrders.filter(
-            (o) => orderBusinessDates.get(o.id) === dateStr
-          );
-          const daySales = dayOrders.reduce(
-            (sum, o) => sum + Number(o.total || 0),
-            0
-          );
+          const b = byDate.get(dateStr);
           byDay.push({
             label:
               days === 1
@@ -109,15 +92,15 @@ const useOwnerData = (range = "daily") => {
                 : days <= 7
                   ? dayNames[date.getDay()]
                   : String(date.getDate()),
-            revenue: daySales,
-            profit: daySales - sumExpenses(closings, dateStr, dateStr),
-            orders: dayOrders.length,
+            revenue: b ? b.revenue : 0,
+            profit: b ? b.profit : 0,
+            orders: b ? b.orders : 0,
           });
         }
 
         setStats({
           totalSales,
-          totalOrders: allOrders.length,
+          totalOrders,
           completedOrders,
           pendingOrders,
           cancelledOrders,

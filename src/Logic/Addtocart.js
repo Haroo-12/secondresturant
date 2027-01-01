@@ -45,10 +45,10 @@ export const fetchCart = async () => {
   if (!userId) return [];
   const { data, error } = await supabase
     .from("cart_items")
-    .eq("user_id", userId)
     .select(
       "id, qty, note, option_key, menu_items(id, name, image_url, hot_price, iced_price, categories(slug))"
     )
+    .eq("user_id", userId)
     .order("id");
   if (error) throw error;
   return data.filter((row) => row.menu_items).map(toCartItem);

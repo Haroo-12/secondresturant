@@ -261,7 +261,7 @@ export async function submitSessionOrderAndKot({
       total: Number(total || 0),
       // Table order bhi Pending se shuru hoga (website/takeaway ki tarah),
       // manager Orders Management mein Confirm karega to Paid + Kitchen.
-      status: "pending",
+      status: "confirmed",
       table_session_id: tableContext.sessionId,
       created_at: now,
     })

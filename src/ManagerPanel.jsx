@@ -165,8 +165,9 @@ export default function ManagerPanel() {
               tableContext={activeTableContext}
               onOpenTableManagement={() => setPage("tables")}
               onSessionClosed={handleSessionClosed}
-              onKotSent={() => {
-                setPage("orders");
+              onKotSent={(orderId) => {
+                setKitchenSelectedOrderId(orderId ? `#${orderId}` : "");
+                setPage("kitchen");
               }}
             />
           ) : null}

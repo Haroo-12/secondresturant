@@ -427,6 +427,8 @@ export default function POS({
     }
 
     // 2) Takeaway / Walk-in (unchanged existing offline-first flow)
+    if (submitting) return;
+    setSubmitting(true);
     const now = new Date().toISOString();
     const localId = `POS-${Date.now()}`;
 
@@ -493,6 +495,8 @@ export default function POS({
     } catch (error) {
       console.error("Could not save POS order:", error);
       setNotice("Order could not be saved locally. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 

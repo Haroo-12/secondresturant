@@ -5,6 +5,16 @@ export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_ANON_KEY
 );
+// Cart ke liye ALAG client, alag storage: har device/browser ki apni
+// anonymous pehchan hoti hai. Manager login wala session cart ko nahi
+// chhuta, is liye mobile ki cart laptop par nazar nahi aati — chahe
+// dono par wohi manager account login ho.
+export const cartSupabase = createClient(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_ANON_KEY,
+  { auth: { storageKey: "restaurant-cart-auth", persistSession: true, autoRefreshToken: true } }
+);
+
 window.addEventListener("offline", () => supabase.auth.stopAutoRefresh());
 window.addEventListener("online", () => supabase.auth.startAutoRefresh());
 

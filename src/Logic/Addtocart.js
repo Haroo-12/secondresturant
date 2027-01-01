@@ -1,11 +1,11 @@
 // Ye file Logic/Addtocart.js ki jagah jati hai.
 // Cart ka logic ab Supabase mein hai (cart.sql). Function ke naam aur arguments wahi purane hain,
 // to QuantityControl aur baaki components ko pata bhi nahi chalega.
-import { supabase } from "../supabas.js"; // apna sahi path
+import { cartSupabase as supabase } from "../supabas.js"; // cart wala alag client — har device ki apni cart
 
 // Customer ke liye bina email/password ka anonymous session (har browser ki apni cart)
 let pending = null;
-const ensureSession = async () => {
+export const ensureCartSession = async () => {
   const { data } = await supabase.auth.getSession();
   if (data.session) return;
   if (!pending) {
@@ -38,10 +38,10 @@ const toCartItem = (row) => {
 
 // Cart database se laata hai
 export const fetchCart = async () => {
-  await ensureSession();
+  await ensureCartSession();
   // Sirf APNI cart — doosre customer ki cart nazar nahi aani chahiye
-  const { data: userData } = await supabase.auth.getUser();
-  const userId = userData?.user?.id;
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData?.session?.user?.id;
   if (!userId) return [];
   const { data, error } = await supabase
     .from("cart_items")
@@ -62,7 +62,7 @@ const sync = async (setCart, setcount) => {
 };
 
 const run = async (fn, args, setCart, setcount) => {
-  await ensureSession();
+  await ensureCartSession();
   const { error } = await supabase.rpc(fn, args);
   if (error) throw error;
   await sync(setCart, setcount);

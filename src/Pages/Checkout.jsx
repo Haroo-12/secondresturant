@@ -2,7 +2,8 @@ import { useContext, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ShoppingBag } from "lucide-react";
 import { AddtocartContexts } from "../AddtocartContext/Addtocartcontext";
-import { supabase } from "../supabas.js"; // apna sahi path
+import { cartSupabase as supabase } from "../supabas.js"; // cart wala client
+import { ensureCartSession } from "../Logic/Addtocart.js";
 import Navbor from "../HomeComponents/Navbor.jsx";
 // import Footer from "./Footer.jsx";
 import CheckoutForm from "../CheckoutComponent/CheckoutForm.jsx";
@@ -52,6 +53,7 @@ const Checkout = () => {
     setPlacing(true);
     setOrderError("");
 
+    await ensureCartSession();
     const { data, error } = await supabase.rpc("place_order", {
       p_title: form.title,
       p_name: form.fullName,

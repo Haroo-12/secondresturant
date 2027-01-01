@@ -76,6 +76,15 @@ const useOrders = () => {
   useEffect(() => {
     load();
 
+    // Ek order par kai realtime events aate hain (order + items + status).
+    // Har event par poora reload karne se panel baar baar refresh hota tha.
+    // Ab 800ms ruk kar ek hi reload hota hai.
+    let reloadTimer = null;
+    const scheduleLoad = () => {
+      if (reloadTimer) clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(load, 800);
+    };
+
     let channel = null;
 
     // Realtime is only connected while online. Offline, the socket would
@@ -87,9 +96,7 @@ const useOrders = () => {
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "orders" },
-          () => {
-            load();
-          }
+          scheduleLoad
         )
         .subscribe();
     };
@@ -111,13 +118,14 @@ const useOrders = () => {
     // (its items are inserted after the orders row).
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", unsubscribe);
-    window.addEventListener(POS_EVENT, load);
+    window.addEventListener(POS_EVENT, scheduleLoad);
 
     return () => {
+      if (reloadTimer) clearTimeout(reloadTimer);
       unsubscribe();
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", unsubscribe);
-      window.removeEventListener(POS_EVENT, load);
+      window.removeEventListener(POS_EVENT, scheduleLoad);
     };
   }, [load]);
 

@@ -121,7 +121,9 @@ export default function ManagerPanel() {
         ...prev,
       ];
     });
-    setPage("orders");
+    // Checkout ke baad seedha usi order ki parchi (Print KOT / Print Receipt)
+    setKitchenSelectedOrderId(ticket.kitchenOrderId || ticket.id || "");
+    setPage("kitchen");
   };
 
   return (

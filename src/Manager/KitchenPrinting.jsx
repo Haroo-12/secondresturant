@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { get, set } from "idb-keyval";
 import {
@@ -49,7 +49,7 @@ export default function KitchenPrinting({ initialSelectedOrderId = "" }) {
   } = useOrders();
 
   const [localOrders, setLocalOrders] = useState([]);
-  const [status, setStatus] = useState("confirmed");
+  const [status, setStatus] = useState(initialSelectedOrderId ? "all" : "confirmed");
   const [source, setSource] = useState("all");
   const [selectedId, setSelectedId] = useState(initialSelectedOrderId || "");
   const [mode, setMode] = useState("kot");
@@ -254,6 +254,20 @@ export default function KitchenPrinting({ initialSelectedOrderId = "" }) {
       null,
     [printable, selectedId]
   );
+
+  // Checkout se aaye hon to seedha apni parchi par (Print KOT / Print Receipt),
+  // mobile par lambi orders list scroll na karni pare
+  const slipRef = useRef(null);
+  const scrolledToSlip = useRef(false);
+  useEffect(() => {
+    if (!initialSelectedOrderId || scrolledToSlip.current) return;
+    if (!selected || selected.id !== initialSelectedOrderId) return;
+    scrolledToSlip.current = true;
+    const timer = window.setTimeout(() => {
+      slipRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [initialSelectedOrderId, selected]);
 
   // field: "status" ya "paymentStatus"
   const changeField = async (field, value) => {
@@ -572,7 +586,7 @@ export default function KitchenPrinting({ initialSelectedOrderId = "" }) {
 
             {/* Selected order */}
             {selected && (
-              <div className="min-w-0 space-y-5">
+              <div ref={slipRef} className="min-w-0 scroll-mt-20 space-y-5">
                 <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
                   <button
                     type="button"

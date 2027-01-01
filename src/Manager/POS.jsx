@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { get, set } from "idb-keyval";
 import {
@@ -112,6 +112,20 @@ export default function POS({
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [localOrders, setLocalOrders] = useState([]);
+  const billRef = useRef(null);
+  const [billInView, setBillInView] = useState(false);
+
+  // Mobile par bill screen par aa jaye to neeche wala Checkout button chhup jata hai
+  useEffect(() => {
+    const el = billRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setBillInView(entry.isIntersecting),
+      { threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Active Supabase table session state (from Table Management)
   const activeSessionId = tableContext?.sessionId || null;
@@ -448,12 +462,14 @@ export default function POS({
       await saveLocalOrder(order);
 
       let synced = false;
+      let kitchenOrderId = order.displayId;
       if (navigator.onLine) {
         await syncPendingOrders();
         const saved = ((await get(POS_ORDERS)) || []).find(
           (row) => row.localId === localId
         );
         synced = Boolean(saved?.supabaseId) && saved?.itemsSynced !== false;
+        if (saved?.supabaseId) kitchenOrderId = `#${saved.supabaseId}`;
       }
 
       if (synced) {
@@ -468,6 +484,7 @@ export default function POS({
         onCheckout({
           ...order,
           id: order.displayId,
+          kitchenOrderId,
         });
       }
 
@@ -743,7 +760,7 @@ export default function POS({
         </div>
 
         {/* Bill */}
-        <aside className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 xl:sticky xl:top-[84px] xl:col-span-2 xl:max-h-[calc(100dvh-100px)] xl:self-start xl:overflow-y-auto">
+        <aside ref={billRef} id="pos-current-bill" className="flex scroll-mt-20 flex-col rounded-2xl border border-slate-200 bg-white p-4 xl:sticky xl:top-[84px] xl:col-span-2 xl:max-h-[calc(100dvh-100px)] xl:self-start xl:overflow-y-auto">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-900">
               Current bill
@@ -1282,6 +1299,21 @@ export default function POS({
           </div>,
           document.body
         )}
+      {/* Mobile: bill tak seedha scroll karne wala button (desktop par nahi dikhta) */}
+      {cart.length > 0 && !billInView && !confirmOpen && (
+        <button
+          type="button"
+          onClick={() =>
+            billRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+          }
+          className="fixed bottom-4 left-4 right-4 z-40 flex items-center justify-between rounded-2xl bg-[#dc2626] px-5 py-4 text-white shadow-2xl active:scale-[0.99] xl:hidden"
+        >
+          <span className="text-sm font-semibold">
+            Checkout ↓ · {itemCount} {itemCount === 1 ? "item" : "items"}
+          </span>
+          <span className="text-base font-bold tabular-nums">{formatPKR(totals.total)}</span>
+        </button>
+      )}
     </section>
   );
 }

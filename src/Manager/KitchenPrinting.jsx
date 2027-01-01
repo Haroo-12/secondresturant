@@ -536,7 +536,9 @@ export default function KitchenPrinting({ initialSelectedOrderId = "" }) {
                       className={`w-full rounded-2xl border px-4 py-3.5 pr-12 text-left transition ${
                         isActive
                           ? "border-[#dc2626] bg-red-50/70 shadow-sm ring-1 ring-[#dc2626]/20"
-                          : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"
+                          : order.status === "pending"
+                            ? "border-red-200 bg-red-100/70 hover:bg-red-100"
+                            : "border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm"
                       }`}
                     >
                       <div className="flex items-center gap-2">

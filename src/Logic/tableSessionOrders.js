@@ -259,7 +259,9 @@ export async function submitSessionOrderAndKot({
       payment_method: dbPaymentMethod,
       payment_status: "unpaid",
       total: Number(total || 0),
-      status: "confirmed",
+      // Table order bhi Pending se shuru hoga (website/takeaway ki tarah),
+      // manager Orders Management mein Confirm karega to Paid + Kitchen.
+      status: "pending",
       table_session_id: tableContext.sessionId,
       created_at: now,
     })
